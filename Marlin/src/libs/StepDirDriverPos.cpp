@@ -958,7 +958,22 @@ void StepDirDriverPos::idle()
   if(PIN_OK(LASER_END2_PIN))
   {
     _laser_end_val[1] = READ(LASER_END2_PIN);
-    }
+  }
+
+  if(PIN_OK(SYR_END1_PIN))
+  {
+    _syr_end_val[0] = READ(SYR_END1_PIN);
+  }
+
+  if(PIN_OK(SYR_END2_PIN))
+  {
+    _syr_end_val[1] = READ(SYR_END2_PIN);
+  }
+
+  if(PIN_OK(SYR_END3_PIN))
+  {
+    _syr_end_val[2] = READ(SYR_END3_PIN);
+  }
   
   #endif
 }

@@ -76,11 +76,11 @@ bool pfled_state_cur[10]{false,false,false,false,false,false,false,false,false,f
 //==================== ПЕЛЬТЬЕ через IBT-2 (блок 1) ====================
 #define PELT_HEAT_PIN      PB6     // SERVO -> IBT-2 RPWM (нагрев)
 #define PELT_COOL_PIN      PB7     // PROBE -> IBT-2 LPWM (охлаждение)
-#define PELT_FAN_PIN       PE11    // PS-ON -> IN модуля реле кулера
+#define PELT_FAN_PIN       PA9   // PS-ON -> IN модуля реле кулера
 #define PELT_FAN_ON_LEVEL  1       // 1 - реле включается высоким уровнем, 0 - низким
 #define PELT_FAN_RUNON_MS  30000   // кулер работает ещё 30 с после остановки Пельтье
 #define PELT_PWM_FREQ      20000   // Гц; 10000, если мост без радиатора
-#define PELT_MAX_DUTY      90      // из 255 (~35%); с питанием от платы не выше 128
+#define PELT_MAX_DUTY      50      // из 255 (~35%); с питанием от платы не выше 128
 #define PELT_MIN_DUTY      0
 #define PELT_KP            40.0f
 #define PELT_KI            0.5f
@@ -1467,8 +1467,8 @@ String StringPeriphery::state_cur()
     {
         state +=          
         String((int)motors.delta_calibr)+delim+//4     //5
-        String(motors._laser_end_val[0])+String(motors._laser_end_val[1])+delim+//5           //6           String(motors.ring_buf_en)+delim+//5           //6
-        String(motors._endstop_val[0])+String(motors._endstop_val[1])+String(motors._endstop_val[2])+String(motors._endstop_val[3])+String(motors._endstop_val[4])+String(motors._endstop_val[5])+String(motors._endstop_val[6])+String(motors._endstop_val[7])+delim+//6            //7
+        String(motors._laser_end_val[0])+String(motors._laser_end_val[1])+String(motors._syr_end_val[0])+String(motors._syr_end_val[1])+delim+//5           //6           String(motors.ring_buf_en)+delim+//5           //6
+        String(motors._endstop_val[0])+String(motors._endstop_val[1])+String(motors._endstop_val[2])+String(motors._endstop_val[3])+String(motors._endstop_val[4])+String(motors._endstop_val[5])+String(motors._endstop_val[6])+String(motors._endstop_val[7])+String(motors._endstop_val[7])+delim+//6            //7
         String((int)(thermalManager.temp_hotend[0].celsius*100))+delim+       //7            //8
         String(motors.control_counter)+delim+      //8            //9
         String(motors.delta_tcp_serach_x)+String(motors.delta_tcp_serach_y)+String(motors.delta_tcp_serach_z)+delim+                           //9            //10

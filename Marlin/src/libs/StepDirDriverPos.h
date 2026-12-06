@@ -86,6 +86,7 @@ class StepDirDriverPos {
 
  
     int _laser_end_val[2]{ }; 
+    int _syr_end_val[3]{ }; 
 
     int _tool_recognise_val[8]{}; 
     int software_endstop_en_prev[AXIS_NUM]{ }; 

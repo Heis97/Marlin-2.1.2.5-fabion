@@ -44,9 +44,13 @@
 // Прошивка проверяет каждый пин на -1 и тогда к нему не обращается.
 //----------------------------------------------------------------------------
 // Сервоприводы захвата шприцов (M577 I0..I2)
-#define SERVO_C1_PIN                       PA4
-#define SERVO_C2_PIN                       -1
+#define SERVO_C1_PIN                       PA6
+#define SERVO_C2_PIN                       PA5
 #define SERVO_C3_PIN                       -1
+
+#define SYR_END1_PIN                       PA4
+#define SYR_END2_PIN                       PB2
+#define SYR_END3_PIN                       -1
 
 // Лазерная система калибровки сопла: 2 входа (0 = луч перекрыт)
 #define LASER_END1_PIN                     PB8
@@ -77,13 +81,13 @@
 // Trinamic Stallguard pins
 //
 #define X_DIAG_PIN                        PE8 // 
-#define Y_DIAG_PIN                         PE9   // 
-#define Z_DIAG_PIN                         PE7  // 
-#define I_DIAG_PIN                         PE8  // 
-#define J_DIAG_PIN                         PE8  // 
-#define K_DIAG_PIN                         PE8 // 
-#define U_DIAG_PIN                         PE8  // 
-#define E0_DIAG_PIN                         PE8  // 
+#define Y_DIAG_PIN                         PE7   // 
+#define Z_DIAG_PIN                         PE9  // 
+#define I_DIAG_PIN                         PE12  // 
+#define J_DIAG_PIN                         PE14  // 
+#define K_DIAG_PIN                         PE10 // 
+#define U_DIAG_PIN                         PE13  // 
+#define E0_DIAG_PIN                         PE14  // 
 
 
 /*#define X_DIAG_PIN                        PE8  // 
