@@ -126,6 +126,15 @@ StepDirDriverPos::StepDirDriverPos (int* pinStep, int* pinDir, int* pinEn, int* 
   _laser_end_val[0] = 1;   // 1 = луч цел (нет датчика — считаем, что цел)
   _laser_end_val[1] = 1;
 
+  // Fabion: концевики шприцев (SYR_END1..3) — вход с подтяжкой к питанию.
+  // Без датчика значение 1 (подтяжка), как у разомкнутого концевика.
+  if(PIN_OK(SYR_END1_PIN)) SET_INPUT_PULLUP(SYR_END1_PIN);
+  if(PIN_OK(SYR_END2_PIN)) SET_INPUT_PULLUP(SYR_END2_PIN);
+  if(PIN_OK(SYR_END3_PIN)) SET_INPUT_PULLUP(SYR_END3_PIN);
+  _syr_end_val[0] = 1;
+  _syr_end_val[1] = 1;
+  _syr_end_val[2] = 1;
+
   for(int i=0; i<8; i++)
   {
     _tool_recognise_val[i] = 1;
