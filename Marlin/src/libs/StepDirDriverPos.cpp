@@ -99,8 +99,8 @@ StepDirDriverPos::StepDirDriverPos (int* pinStep, int* pinDir, int* pinEn, int* 
   }
 
   vibro_ampl[E0_AXIS] = 30;
-  // E1..E3 (моторы 5..7) спят, пока не нужны
-  sleep(5); sleep(6); sleep(7);
+  // E1..E3 (моторы 3, 5, 7) спят, пока не нужны
+  sleep(3); sleep(5); sleep(7);
   pin_stop_delta_calibr = E0_DIAG_PIN;
 
   for(int i=0; i<SERVO_NUM;i++)
@@ -808,8 +808,9 @@ bool StepDirDriverPos::is_ring_axis(byte num)
 void StepDirDriverPos::set_ring_axes(int z_axis, int e_axis)
 {
   if(ring_buf_en) return;                 // во время программы не переключаем
-  if(z_axis<2 || z_axis>4) return;        // Z1..Z3 = моторы 2..4
-  if(e_axis<5 || e_axis>7) return;        // E1..E3 = моторы 5..7
+  // Моторы: 0 X, 1 Y, 2 Z1, 3 E1, 4 Z2, 5 E2, 6 Z3, 7 E3
+  if(z_axis!=2 && z_axis!=4 && z_axis!=6) return;   // Z1..Z3 = моторы 2, 4, 6
+  if(e_axis!=3 && e_axis!=5 && e_axis!=7) return;   // E1..E3 = моторы 3, 5, 7
   ring_z_axis = (byte)z_axis;
   ring_e_axis = (byte)e_axis;
   // буфер считает приращения от прошлого кадра — начинаем с текущего положения новых осей
@@ -821,13 +822,13 @@ void StepDirDriverPos::set_ring_axes(int z_axis, int e_axis)
 void StepDirDriverPos::home_all_cartesian(float div_vel)
 {
   step(0L,X_AXIS); step(0L,Y_AXIS);
-  for(byte i=2; i<=4; i++) { setDiv(div_vel,i); home_axis(i); }
+  for(byte i=2; i<=6; i+=2) { setDiv(div_vel,i); home_axis(i); }   // Z1, Z2, Z3 = моторы 2, 4, 6
   home_seq_stage = 1;                     // ждём Z1..Z3
 }
 
 void StepDirDriverPos::home_seq_handler()
 {
-  if(home_seq_stage==1 && !_homing_need[2] && !_homing_need[3] && !_homing_need[4])
+  if(home_seq_stage==1 && !_homing_need[2] && !_homing_need[4] && !_homing_need[6])
   {
     setDiv(_divider[2],X_AXIS); setDiv(_divider[2],Y_AXIS);
     home_axis(X_AXIS);
@@ -928,14 +929,14 @@ void StepDirDriverPos::idle()
   home_handler();
 
   #ifdef KINEMATIK
-  // E1..E3: мотор поршня отключается после простоя
-  if(_steps[5]==0 && _steps[6]==0 && _steps[7]==0)
+  // E1..E3 (моторы 3, 5, 7): мотор поршня отключается после простоя
+  if(_steps[3]==0 && _steps[5]==0 && _steps[7]==0)
   {
     counter_rest_e++;
     if(counter_rest_e>counter_rest_e_max &&e_en )
     {
+        WRITE(_pinEn[3],1);
         WRITE(_pinEn[5],1);
-        WRITE(_pinEn[6],1);
         WRITE(_pinEn[7],1);
         e_en = false;
     }

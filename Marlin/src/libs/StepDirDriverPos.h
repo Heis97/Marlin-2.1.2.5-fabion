@@ -70,11 +70,11 @@ class StepDirDriverPos {
     void  tool_recognise();
 
     // Fabion: какие моторы ведёт кольцевой буфер вместо Z и E.
-    // Z1..Z3 = моторы 2..4, E1..E3 = моторы 5..7. M588 K<z> L<e>
+    // Моторы: 0 X, 1 Y, 2 Z1, 3 E1, 4 Z2, 5 E2, 6 Z3, 7 E3. M588 K<z> L<e>
     void  set_ring_axes(int z_axis, int e_axis);
     bool  is_ring_axis(byte num);
     volatile byte ring_z_axis = 2;
-    volatile byte ring_e_axis = 7;
+    volatile byte ring_e_axis = 3;   // E1
 
     // Fabion: базирование всех осей (M589 X): сначала Z1..Z3, затем X,Y
     void  home_all_cartesian(float div_vel);
