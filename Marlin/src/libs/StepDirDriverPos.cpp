@@ -388,7 +388,7 @@ void  StepDirDriverPos::step(long steps, byte num) {
     return;
   }
   
-  if(num>=5) WRITE(_pinEn[num], LOW);   // E1..E3 будятся при движении
+  if(num==3 || num==5 || num==7) WRITE(_pinEn[num], LOW);   // E1..E3 (моторы 3, 5, 7) будятся при движении
 
 
   if ( SIGN(steps)*motor_dir[num] < 0 )//*motor_dir[num]
