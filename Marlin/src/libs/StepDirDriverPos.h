@@ -5,7 +5,7 @@
 // Пин -1 = не подключён: к нему не обращаемся
 #define PIN_OK(p) ((int)(p) >= 0)
 #define RING_BUF_NUM 400
-#define MIN_DIV  10
+#define MIN_DIV  5
 #include <Arduino.h>
 #include "../inc/MarlinConfig.h"
 #include "../module/settings.h"
