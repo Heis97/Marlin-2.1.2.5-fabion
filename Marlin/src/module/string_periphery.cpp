@@ -80,7 +80,7 @@ bool pfled_state_cur[10]{false,false,false,false,false,false,false,false,false,f
 #define PELT_FAN_ON_LEVEL  1       // 1 - реле включается высоким уровнем, 0 - низким
 #define PELT_FAN_RUNON_MS  30000   // кулер работает ещё 30 с после остановки Пельтье
 #define PELT_PWM_FREQ      20000   // Гц; 10000, если мост без радиатора
-#define PELT_MAX_DUTY      50      // из 255 (~35%); с питанием от платы не выше 128
+#define PELT_MAX_DUTY      130      // из 255 (~35%); с питанием от платы не выше 128
 #define PELT_MIN_DUTY      0
 #define PELT_KP            40.0f
 #define PELT_KI            0.5f

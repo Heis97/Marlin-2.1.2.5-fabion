@@ -80,14 +80,15 @@
 //
 // Trinamic Stallguard pins
 //
-#define X_DIAG_PIN                        PE8 // 
-#define Y_DIAG_PIN                         PE7   // 
-#define Z_DIAG_PIN                         PE9  // 
-#define I_DIAG_PIN                         PE12  // 
-#define J_DIAG_PIN                         PE14  // 
-#define K_DIAG_PIN                         PE10 // 
-#define U_DIAG_PIN                         PE13  // 
-#define E0_DIAG_PIN                         PE14  // 
+// Fabion: концевики по номерам моторов (0 X, 1 Y, 2 Z1, 3 E1, 4 Z2, 5 E2, 6 Z3, 7 E3)
+#define X_DIAG_PIN                         PE8   // мотор 0 — X
+#define Y_DIAG_PIN                         PE7   // мотор 1 — Y
+#define Z_DIAG_PIN                         PE9   // мотор 2 — Z1
+#define I_DIAG_PIN                         PE10  // мотор 3 — E1
+#define J_DIAG_PIN                         PE12  // мотор 4 — Z2
+#define K_DIAG_PIN                         PE13  // мотор 5 — E2
+#define U_DIAG_PIN                         PE14  // мотор 6 — Z3
+#define E0_DIAG_PIN                        -1    // мотор 7 — E3 (пин не назначен)
 
 
 /*#define X_DIAG_PIN                        PE8  // 
