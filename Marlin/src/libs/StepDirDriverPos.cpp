@@ -789,7 +789,7 @@ void StepDirDriverPos::home_handler(byte _num)
   // Fabion: защита от ложных срабатываний при базировании (помехи от моторов на проводах концевиков).
   // Ось останавливается, только если концевик держится сработавшим непрерывно HOME_DEBOUNCE_MS мс.
   static uint32_t trig_since[AXIS_NUM] = {0};
-  const uint32_t HOME_DEBOUNCE_MS = 5;
+  const uint32_t HOME_DEBOUNCE_MS = 25;
   if(_endstop_val[_num]!=1) { trig_since[_num] = 0; }
   else if(trig_since[_num]==0) { trig_since[_num] = millis() | 1; }   // | 1: 0 — признак «не сработал»
 
