@@ -41,6 +41,11 @@ void GcodeSuite::M589() {
     {
         motors.delta_tcp_serach_y = parser.intval('B');
     }
+    // Fabion: M589 L<0|1> — уровень датчика лазера при перекрытом луче
+    if (parser.seen('L'))
+    {
+        motors.laser_blocked_level = parser.intval('L') ? 1 : 0;
+    }
     if (parser.seen('C')) 
     {
         motors.delta_tcp_serach_z = parser.intval('C');

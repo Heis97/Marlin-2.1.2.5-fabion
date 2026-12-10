@@ -121,6 +121,8 @@ class StepDirDriverPos {
     volatile int delta_tcp_serach_x = 0;
     volatile int delta_tcp_serach_y = 0;
     volatile int delta_tcp_serach_z = 0;
+    // Fabion: уровень датчика лазера, когда луч ПЕРЕКРЫТ (у датчиков Fabion — 1). Задаёт шлюз: M589 L<0|1>
+    volatile int laser_blocked_level = 1;
 
     volatile long debug_count = 0;
 

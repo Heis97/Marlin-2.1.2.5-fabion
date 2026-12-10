@@ -123,8 +123,8 @@ StepDirDriverPos::StepDirDriverPos (int* pinStep, int* pinDir, int* pinEn, int* 
     SET_OUTPUT(LASER_POWER_PIN);
     WRITE(LASER_POWER_PIN,1);
     }
-  _laser_end_val[0] = 1;   // 1 = луч цел (нет датчика — считаем, что цел)
-  _laser_end_val[1] = 1;
+  _laser_end_val[0] = laser_blocked_level ? 0 : 1;   // нет датчика — считаем, что луч цел
+  _laser_end_val[1] = laser_blocked_level ? 0 : 1;
 
   // Fabion: концевики шприцев (SYR_END1..3) — вход с подтяжкой к питанию.
   // Без датчика значение 1 (подтяжка), как у разомкнутого концевика.
@@ -725,7 +725,7 @@ void StepDirDriverPos::home_handler(byte _num)
     {
       //int end_val = READ(LASER_END1_PIN);
       //_laser_end_val[0] = end_val;
-        if(_laser_end_val[0]==0)
+        if(_laser_end_val[0]==laser_blocked_level)
         {
           step(0L,X_AXIS);
           step(0L,Y_AXIS);
@@ -743,7 +743,7 @@ void StepDirDriverPos::home_handler(byte _num)
     {
       //int end_val = READ(LASER_END2_PIN);
       //_laser_end_val[1] = end_val;
-        if(_laser_end_val[1]==0)
+        if(_laser_end_val[1]==laser_blocked_level)
         {
           step(0L,X_AXIS);
           step(0L,Y_AXIS);
@@ -761,7 +761,7 @@ void StepDirDriverPos::home_handler(byte _num)
     {
       //int end_val = READ(LASER_END2_PIN);
       //_laser_end_val[1] = end_val;
-        if(_laser_end_val[1]==0)
+        if(_laser_end_val[1]==laser_blocked_level)
         {
           step(0L,X_AXIS);
           step(0L,Y_AXIS);
@@ -786,9 +786,16 @@ void StepDirDriverPos::home_handler(byte _num)
   }
   else _endstop_val[_num] = 0;
 
+  // Fabion: защита от ложных срабатываний при базировании (помехи от моторов на проводах концевиков).
+  // Ось останавливается, только если концевик держится сработавшим непрерывно HOME_DEBOUNCE_MS мс.
+  static uint32_t trig_since[AXIS_NUM] = {0};
+  const uint32_t HOME_DEBOUNCE_MS = 5;
+  if(_endstop_val[_num]!=1) { trig_since[_num] = 0; }
+  else if(trig_since[_num]==0) { trig_since[_num] = millis() | 1; }   // | 1: 0 — признак «не сработал»
+
   if(!_homing_need[_num]) return;
   
-  if(_endstop_val[_num]==1)
+  if(_endstop_val[_num]==1 && millis() - trig_since[_num] >= HOME_DEBOUNCE_MS)
   {
     _homing_need[_num] = false;
     _homed[_num] = true;
