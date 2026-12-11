@@ -21,15 +21,18 @@ volatile long servo_counter_work[SERVO_NUM]{0,0,0};
 volatile long servo_counter_work_max[SERVO_NUM]{120,120,120};
 volatile long servo_counter_20ms[SERVO_NUM]{0,0,0};
 volatile long servo_counter_20ms_max[SERVO_NUM]{2000,2000,2000}; //20ms
-    
+
+
+volatile long servo_open_pos[SERVO_NUM]{115,115,115};
+volatile long servo_close_pos[SERVO_NUM]{136,136,136};   
 
 
 int _endstop_val[AXIS_NUM]{0,0,0,0,0,0,0,0 }; 
 int end_inv[AXIS_NUM]{0, 0, 0, 1, 1, 1, 1, 0 }; 
-long home_pos[AXIS_NUM]{32000,  32000,  32000,  0,  0,  0,  0,  0 }; 
+long home_pos[AXIS_NUM]{0,  0,  0,  0,  0,  0,  0,  0 }; 
 
 long software_endstop_min[AXIS_NUM]{0,  0,  0,  0,  0,  0,  0,  0 }; 
-long software_endstop_max[AXIS_NUM]{32000,  32000,  32000,  100,  100,  100,  100,  100 }; 
+long software_endstop_max[AXIS_NUM]{1000,  1000,  1000,  1000,  1000,  1000,  1000,  1000 }; 
 
 int home_dir_sdp[AXIS_NUM] {1,  1,  1,  1,  1,  1,  1,  1 };
 int motor_dir[AXIS_NUM] {1,  1,  1,  1,  1,  1,  1,  1 };
@@ -835,7 +838,10 @@ void StepDirDriverPos::set_ring_axes(int z_axis, int e_axis)
   prev_z = _pos[ring_z_axis];
   prev_e = _pos[ring_e_axis];
 }
-
+void  StepDirDriverPos::home_axis_syr_close(byte num)
+{
+  
+}
 //---------------------------- Fabion: базирование всех осей
 void StepDirDriverPos::home_all_cartesian(float div_vel)
 {

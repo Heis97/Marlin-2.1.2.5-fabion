@@ -42,5 +42,6 @@ void GcodeSuite::M587() {
     if (parser.seen('I') && parser.seen('Y'))  motors.software_endstop_max[parser.byteval('I')] = parser.longval('Y'); 
   
     
-
+    if (parser.seen('I') && parser.seen('U'))  motors.servo_close_pos[parser.byteval('I')] = parser.longval('U'); 
+    if (parser.seen('I') && parser.seen('O'))  motors.servo_open_pos[parser.byteval('I')] = parser.longval('U'); 
 }

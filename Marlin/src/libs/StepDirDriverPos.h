@@ -30,6 +30,10 @@ class StepDirDriverPos {
     void  home_delta_calibr(float div_vel);
     void  home_handler(byte num);
     void  home_handler();
+
+    void  home_axis_syr_close(byte num);
+
+
     void  vel_handler(byte num);
     void  vel_handler();
     void  gotopos(long int koord, byte num);
@@ -174,6 +178,9 @@ class StepDirDriverPos {
     volatile long servo_counter_work[SERVO_NUM]{};
     volatile long servo_counter_20ms_max[SERVO_NUM]{};
     volatile long servo_counter_work_max[SERVO_NUM]{};
+
+    volatile long servo_close_pos[SERVO_NUM]{};  
+ volatile long servo_open_pos[SERVO_NUM]{};  
 int _tool_recognise_pin[8] {};
 
   private:
