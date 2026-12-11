@@ -41,6 +41,12 @@ void GcodeSuite::M589() {
     {
         motors.delta_tcp_serach_y = parser.intval('B');
     }
+    // Fabion: M589 F<мс> — фильтр лазеров при поиске сопла (0 — без фильтра)
+    if (parser.seen('F'))
+    {
+        int f = parser.intval('F');
+        motors.laser_filter_ms = f < 0 ? 0 : (f > 1000 ? 1000 : f);
+    }
     // Fabion: M589 J<0|1> — уровень концевика штока шприца (SYR_END) при срабатывании
     if (parser.seen('J'))
     {

@@ -127,6 +127,12 @@ class StepDirDriverPos {
     volatile int delta_tcp_serach_z = 0;
     // Fabion: уровень датчика лазера, когда луч ПЕРЕКРЫТ (у датчиков Fabion — 1). Задаёт шлюз: M589 L<0|1>
     volatile int laser_blocked_level = 1;
+    // Fabion: фильтр лазеров при поиске сопла, мс (M589 F<мс>), и его состояние
+    volatile int laser_filter_ms = 30;
+    volatile bool _laser_conf[2]{};      // луч перекрыт (после фильтра)
+    volatile long _laser_acc_us[2]{};
+    // для телеметрии: уровень луча после фильтра (одиночные ложные срабатывания не показываются)
+    int laser_shown(int b) { return _laser_conf[b] ? laser_blocked_level : (laser_blocked_level ? 0 : 1); }
     // Fabion: уровень концевика штока шприца (SYR_END) при срабатывании. Задаёт шлюз: M589 J<0|1>
     volatile int syr_end_trig_level = 1;
     // Fabion: идёт подъезд каретки поршня к штоку (M587 I<мотор E> J)

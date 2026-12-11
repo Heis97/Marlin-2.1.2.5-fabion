@@ -749,7 +749,7 @@ void StepDirDriverPos::home_handler(byte _num)
     {
       //int end_val = READ(LASER_END1_PIN);
       //_laser_end_val[0] = end_val;
-        if(_laser_end_val[LASER_BEAM_X]==laser_blocked_level)
+        if(_laser_conf[LASER_BEAM_X])
         {
           step(0L,X_AXIS);
           step(0L,Y_AXIS);
@@ -767,7 +767,7 @@ void StepDirDriverPos::home_handler(byte _num)
     {
       //int end_val = READ(LASER_END2_PIN);
       //_laser_end_val[1] = end_val;
-        if(_laser_end_val[LASER_BEAM_Y]==laser_blocked_level)
+        if(_laser_conf[LASER_BEAM_Y])
         {
           step(0L,X_AXIS);
           step(0L,Y_AXIS);
@@ -785,7 +785,7 @@ void StepDirDriverPos::home_handler(byte _num)
     {
       //int end_val = READ(LASER_END2_PIN);
       //_laser_end_val[1] = end_val;
-        if(_laser_end_val[LASER_BEAM_Y]==laser_blocked_level)
+        if(_laser_conf[LASER_BEAM_Y])
         {
           step(0L,X_AXIS);
           step(0L,Y_AXIS);
@@ -1036,6 +1036,30 @@ void StepDirDriverPos::idle()
   if(PIN_OK(LASER_END2_PIN))
   {
     _laser_end_val[1] = READ(LASER_END2_PIN);
+  }
+  // Fabion: фильтр лазеров (поиск сопла и телеметрия). Луч считается перекрытым, только когда он
+  // перекрыт почти непрерывно в течение laser_filter_ms: пока перекрыт, накопитель растёт со скоростью
+  // времени, пока свободен — убывает в 8 раз быстрее (нужно ~90 % времени «перекрыт»). Короткие ложные
+  // срабатывания (короче laser_filter_ms) не проходят ни в поиск, ни на экран.
+  // Отпускание — когда накопитель снова опустился до 0 (≈ laser_filter_ms/8). 0 — без фильтра.
+  {
+    static uint32_t last_us = 0;
+    const uint32_t now_us = micros();
+    uint32_t dt = now_us - last_us;
+    last_us = now_us;
+    if(dt > 5000) dt = 5000;   // после долгой паузы не прыгать
+    const long W = (long)laser_filter_ms * 1000L;
+    for(int b = 0; b < 2; b++)
+    {
+      const bool blocked = (_laser_end_val[b] == laser_blocked_level);
+      if(W <= 0) { _laser_conf[b] = blocked; _laser_acc_us[b] = 0; continue; }
+      long a = _laser_acc_us[b] + (blocked ? (long)dt : -8L * (long)dt);
+      if(a < 0) a = 0;
+      if(a > W) a = W;
+      _laser_acc_us[b] = a;
+      if(a >= W) _laser_conf[b] = true;
+      else if(a == 0) _laser_conf[b] = false;
+    }
   }
 
   if(PIN_OK(SYR_END1_PIN))
