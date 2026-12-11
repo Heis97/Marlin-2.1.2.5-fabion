@@ -128,7 +128,7 @@ class StepDirDriverPos {
     // Fabion: уровень датчика лазера, когда луч ПЕРЕКРЫТ (у датчиков Fabion — 1). Задаёт шлюз: M589 L<0|1>
     volatile int laser_blocked_level = 1;
     // Fabion: уровень концевика штока шприца (SYR_END) при срабатывании. Задаёт шлюз: M589 J<0|1>
-    volatile int syr_end_trig_level = 0;
+    volatile int syr_end_trig_level = 1;
     // Fabion: идёт подъезд каретки поршня к штоку (M587 I<мотор E> J)
     volatile bool _homing_syr[AXIS_NUM]{};
 

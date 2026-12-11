@@ -739,13 +739,17 @@ void StepDirDriverPos::home_handler(byte _num)
   }
 
       //_laser_end_val[0] = READ(LASER_END1_PIN);;
+  // Fabion: какой луч ищет X, а какой Y (0 — датчик LASER_END1, 1 — LASER_END2).
+  // Z ищется по лучу Y: сопло опускается на середину, найденную по Y.
+  const int LASER_BEAM_X = 1;
+  const int LASER_BEAM_Y = 0;
   if(delta_tcp_serach_x == 1)
   {
     if(_num==0)
     {
       //int end_val = READ(LASER_END1_PIN);
       //_laser_end_val[0] = end_val;
-        if(_laser_end_val[0]==laser_blocked_level)
+        if(_laser_end_val[LASER_BEAM_X]==laser_blocked_level)
         {
           step(0L,X_AXIS);
           step(0L,Y_AXIS);
@@ -763,7 +767,7 @@ void StepDirDriverPos::home_handler(byte _num)
     {
       //int end_val = READ(LASER_END2_PIN);
       //_laser_end_val[1] = end_val;
-        if(_laser_end_val[1]==laser_blocked_level)
+        if(_laser_end_val[LASER_BEAM_Y]==laser_blocked_level)
         {
           step(0L,X_AXIS);
           step(0L,Y_AXIS);
@@ -781,7 +785,7 @@ void StepDirDriverPos::home_handler(byte _num)
     {
       //int end_val = READ(LASER_END2_PIN);
       //_laser_end_val[1] = end_val;
-        if(_laser_end_val[1]==laser_blocked_level)
+        if(_laser_end_val[LASER_BEAM_Y]==laser_blocked_level)
         {
           step(0L,X_AXIS);
           step(0L,Y_AXIS);
