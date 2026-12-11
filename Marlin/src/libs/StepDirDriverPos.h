@@ -31,7 +31,7 @@ class StepDirDriverPos {
     void  home_handler(byte num);
     void  home_handler();
 
-    void  home_axis_syr_close(byte num);
+    void  home_axis_syr_close(byte num);   // Fabion: каретка поршня едет до концевика штока (SYR_END) и зажимает шприц
 
 
     void  vel_handler(byte num);
@@ -127,6 +127,10 @@ class StepDirDriverPos {
     volatile int delta_tcp_serach_z = 0;
     // Fabion: уровень датчика лазера, когда луч ПЕРЕКРЫТ (у датчиков Fabion — 1). Задаёт шлюз: M589 L<0|1>
     volatile int laser_blocked_level = 1;
+    // Fabion: уровень концевика штока шприца (SYR_END) при срабатывании. Задаёт шлюз: M589 J<0|1>
+    volatile int syr_end_trig_level = 0;
+    // Fabion: идёт подъезд каретки поршня к штоку (M587 I<мотор E> J)
+    volatile bool _homing_syr[AXIS_NUM]{};
 
     volatile long debug_count = 0;
 
@@ -179,8 +183,9 @@ class StepDirDriverPos {
     volatile long servo_counter_20ms_max[SERVO_NUM]{};
     volatile long servo_counter_work_max[SERVO_NUM]{};
 
-    volatile long servo_close_pos[SERVO_NUM]{};  
- volatile long servo_open_pos[SERVO_NUM]{};  
+    // Fabion: положения сервоприводов захвата (тики по 10 мкс), задаёт шлюз из настроек: M587 I<серво> U<закрыт> O<открыт>
+    volatile long servo_close_pos[SERVO_NUM]{136, 136, 136};
+    volatile long servo_open_pos[SERVO_NUM]{115, 115, 115};
 int _tool_recognise_pin[8] {};
 
   private:

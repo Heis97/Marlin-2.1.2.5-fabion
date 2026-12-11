@@ -13,6 +13,8 @@ void GcodeSuite::M587() {
     if (parser.seen('I') && parser.seen('P') && parser.seen('L')) { motors.gotopos(parser.longval('P'),parser.byteval('I')); }
     if (parser.seen('I') && parser.seen('M')) { motors.setVel(parser.floatval('M'),parser.byteval('I')); }
     if (parser.seen('I') && parser.seen('H')) { motors.home_axis(parser.byteval('I')); }
+    // Fabion: M587 I<мотор E> J — подъезд каретки к штоку шприца и захват
+    if (parser.seen('I') && parser.seen('J')) { motors.home_axis_syr_close(parser.byteval('I')); }
     if (parser.seen('I') && parser.seen('D')) { motors.set_motor_dir(parser.intval('D'),parser.byteval('I')); }
 
     if (parser.seen('F'))  { motors.sleep_all();}
@@ -43,5 +45,5 @@ void GcodeSuite::M587() {
   
     
     if (parser.seen('I') && parser.seen('U'))  motors.servo_close_pos[parser.byteval('I')] = parser.longval('U'); 
-    if (parser.seen('I') && parser.seen('O'))  motors.servo_open_pos[parser.byteval('I')] = parser.longval('U'); 
+    if (parser.seen('I') && parser.seen('O'))  motors.servo_open_pos[parser.byteval('I')] = parser.longval('O'); 
 }

@@ -397,6 +397,21 @@ void  StepDirDriverPos::step(long steps, byte num) {
     _steps[num]= 0; 
     _vel[num] = 0;
     _vel_prev[num] = 0;
+    // Fabion: остановка прерывает базирование — вернуть мягкие концевики, иначе они остались бы выключены
+    if(_homing_need[num] || _homing_syr[num])
+    {
+      _homing_need[num] = false;
+      _homing_syr[num] = false;
+      software_endstop_en[num] = software_endstop_en_prev[num];
+    }
+    return;
+  }
+
+  // Fabion: при включённых мягких концевиках ось не двигается, пока не прошла базирование
+  // (при базировании мягкие концевики на время выключаются, поэтому само базирование не блокируется)
+  if(software_endstop_en[num]>0 && !_homed[num])
+  {
+    _steps[num] = 0;
     return;
   }
   
@@ -661,8 +676,10 @@ long int StepDirDriverPos::dist_to_steps(float dist, byte num)
 
 void StepDirDriverPos::home_axis(byte num)
 {
+  // повторный запуск во время базирования не должен затереть сохранённый флаг мягких концевиков
+  if(!_homing_need[num] && !_homing_syr[num]) software_endstop_en_prev[num] = software_endstop_en[num];
+  _homing_syr[num] = false;
   _homing_need[num] = true;
-  software_endstop_en_prev[num] = software_endstop_en[num];
   software_endstop_en[num] = 0;
   step(home_dir_sdp[num] * 10000000L,num);
 }
@@ -798,6 +815,30 @@ void StepDirDriverPos::home_handler(byte _num)
   if(_endstop_val[_num]!=1) trig_on[_num] = false;
   else if(!trig_on[_num]) { trig_on[_num] = true; trig_since[_num] = now; }
 
+  // Fabion: захват шприца — остановка по концевику штока (тот же антидребезг) или по основному концевику
+  static uint32_t syr_since[AXIS_NUM] = {0};
+  static bool syr_on[AXIS_NUM] = {false};
+  if(_num==3 || _num==5 || _num==7)
+  {
+    const int k = (_num - 3) / 2;   // шприц 0..2
+    if(_syr_end_val[k] != syr_end_trig_level) syr_on[_num] = false;
+    else if(!syr_on[_num]) { syr_on[_num] = true; syr_since[_num] = now; }
+
+    if(_homing_syr[_num])
+    {
+      const bool syr_hit  = syr_on[_num]  && (uint32_t)(now - syr_since[_num])  >= HOME_DEBOUNCE_MS;
+      const bool main_hit = trig_on[_num] && (uint32_t)(now - trig_since[_num]) >= HOME_DEBOUNCE_MS;
+      if(syr_hit || main_hit)
+      {
+        _homing_syr[_num] = false;
+        software_endstop_en[_num] = software_endstop_en_prev[_num];
+        step(0L,_num);
+        if(syr_hit && k < SERVO_NUM) servo_counter_work_max[k] = servo_close_pos[k];   // зажать шприц
+      }
+      return;
+    }
+  }
+
   if(!_homing_need[_num]) return;
   
   if(trig_on[_num] && (uint32_t)(now - trig_since[_num]) >= HOME_DEBOUNCE_MS)
@@ -838,9 +879,17 @@ void StepDirDriverPos::set_ring_axes(int z_axis, int e_axis)
   prev_z = _pos[ring_z_axis];
   prev_e = _pos[ring_e_axis];
 }
+// Fabion: захват шприца. Каретка поршня (мотор E1/E2/E3 = 3/5/7) едет в сторону базирования (+),
+// пока не сработает концевик на каретке (нажат шток, SYR_END). Тогда она останавливается и сервопривод
+// этого шприца закрывается. Если шприца нет, каретка остановится на основном концевике оси, без захвата.
 void  StepDirDriverPos::home_axis_syr_close(byte num)
 {
-  
+  if(num!=3 && num!=5 && num!=7) return;
+  if(!_homing_need[num] && !_homing_syr[num]) software_endstop_en_prev[num] = software_endstop_en[num];
+  _homing_need[num] = false;
+  _homing_syr[num] = true;
+  software_endstop_en[num] = 0;
+  step(home_dir_sdp[num] * 10000000L,num);
 }
 //---------------------------- Fabion: базирование всех осей
 void StepDirDriverPos::home_all_cartesian(float div_vel)
