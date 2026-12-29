@@ -2737,7 +2737,7 @@
   #if AXIS_IS_TMC_CONFIG(X)
 
 
- #define X_CURRENT       400  
+ #define X_CURRENT       1400  
     
     #define X_CURRENT_HOME  X_CURRENT  // (mA) RMS current for homing. (Typically lower than *_CURRENT.)
     #define X_MICROSTEPS     16        // 0..256
