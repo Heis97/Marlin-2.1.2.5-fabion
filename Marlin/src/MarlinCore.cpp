@@ -1058,6 +1058,232 @@ inline void tmc_standby_setup() {
 }
 
 
+#define STEP_PORT      GPIOF
+#define STEP_PIN_MASK  (1U << 13) // PF13
+#define DIR_PORT       GPIOF
+#define DIR_PIN_MASK   (1U << 12) // PF12
+#define EN_PIN         PF14  
+// Частота тактирования шины таймеров APB1 на STM32H723 (при HCLK = 550 МГц, TIMPRE = 1)
+#define TIMER_CLOCK_HZ 275000000ULL
+
+#define PLANNER_FREQ_HZ 2000.0
+#define PLANNER_DT      (1.0 / PLANNER_FREQ_HZ)
+#define START_FREQ_HZ   400.0  // Начальная/конечная частота страгивания (без рывка с нуля)
+
+
+// Состояние генератора
+struct StepperState {
+    volatile int32_t  current_pos;   // Текущая позиция в шагах
+    volatile int32_t  target_pos;    // Целевая позиция в шагах
+    volatile int8_t   dir;           // Направление: +1 или -1
+    volatile uint16_t next_arr;      // Будущий период ARR для TIM3
+    volatile uint16_t next_psc;      // Будущий предделитель PSC для TIM3
+    volatile bool     is_moving;     // Флаг активного движения
+
+    // Параметры профиля разгона/торможения
+    double current_freq;             // Текущая мгновенная частота (Гц)
+    double target_freq;              // Максимальная крейсерская частота (Гц)
+    double accel;                    // Ускорение (шагов/с^2)
+
+    // Дизеринг дробной части
+    uint32_t frac_acc;
+    uint32_t frac_add;
+};
+
+StepperState motor = {0};
+
+// Предварительное объявление обработчиков
+extern "C" void My_Fast_Step_ISR(void);
+extern "C" void My_Fast_Pulse_ISR(void);
+void Stepper_SetFrequency(double freq_hz);
+// Создаём стандартные обёртки STM32duino ТОЛЬКО для безопасной привязки векторов в NVIC
+HardwareTimer *TimerStep = nullptr;
+HardwareTimer *TimerPulse = nullptr;
+HardwareTimer *TimerPlanner = nullptr; // TIM7: расчёт трапеции разгона/торможения
+// Обработчик шага (вызывается из прерывания TIM3)
+void My_Fast_Step_ISR(void) {
+    if (!motor.is_moving) {
+        TIM3->CR1 &= ~TIM_CR1_CEN;
+        return;
+    }
+
+    // Если достигли цели — мгновенно останавливаем генерацию
+    if (motor.current_pos == motor.target_pos) {
+        TIM3->CR1 &= ~TIM_CR1_CEN;
+        motor.is_moving = false;
+        motor.current_freq = 0.0;
+        return;
+    }
+
+    // Поднимаем STEP в HIGH
+    STEP_PORT->BSRR = STEP_PIN_MASK;
+
+    // Запускаем TIM4 для сброса STEP через 2 мкс
+    TIM4->CNT = 0;
+    TIM4->CR1 |= TIM_CR1_CEN;
+
+    // Обновляем текущую координату
+    motor.current_pos += motor.dir;
+
+    // Дизеринг дробной части периода
+    uint32_t arr_val = motor.next_arr;
+    motor.frac_acc += motor.frac_add;
+    if (motor.frac_acc >= 65536U) {
+        motor.frac_acc -= 65536U;
+        if (arr_val < 65535U) arr_val += 1;
+    }
+
+    TIM3->PSC = motor.next_psc;
+    TIM3->ARR = (uint16_t)arr_val;
+}
+
+// Обработчик спада импульса (вызывается из прерывания TIM4 через 2 мкс)
+void My_Fast_Pulse_ISR(void) {
+    STEP_PORT->BSRR = (STEP_PIN_MASK << 16);
+}
+
+void My_Planner_ISR(void) {
+    if (!motor.is_moving) return;
+
+    int32_t rem_steps = abs(motor.target_pos - motor.current_pos);
+    if (rem_steps <= 0) return;
+
+    // Вычисляем тормозной путь в шагах: S = (V^2 - V_start^2) / (2 * a)
+    double v = motor.current_freq;
+    double v_min = START_FREQ_HZ;
+    double decel_steps = 0.0;
+    if (v > v_min) {
+        decel_steps = (v * v - v_min * v_min) / (2.0 * motor.accel);
+    }
+
+    // Принимаем решение: тормозить, разгоняться или держать крейсерскую скорость
+    if ((double)rem_steps <= decel_steps) {
+        // Фаза торможения
+        v -= motor.accel * PLANNER_DT;
+        if (v < v_min) v = v_min;
+    } else if (v < motor.target_freq) {
+        // Фаза разгона
+        v += motor.accel * PLANNER_DT;
+        if (v > motor.target_freq) v = motor.target_freq;
+    } else if (v > motor.target_freq) {
+        // Если целевую скорость снизили на лету
+        v -= motor.accel * PLANNER_DT;
+        if (v < motor.target_freq) v = motor.target_freq;
+    }
+
+    motor.current_freq = v;
+    Stepper_SetFrequency(v);
+}
+
+void Stepper_Init(void) {
+    RCC->AHB4ENR |= RCC_AHB4ENR_GPIOFEN;
+    __DSB();
+    STEP_PORT->MODER &= ~((3U << (13 * 2)) | (3U << (12 * 2)));
+    STEP_PORT->MODER |=  ((1U << (13 * 2)) | (1U << (12 * 2)));
+    STEP_PORT->OSPEEDR |= ((3U << (13 * 2)) | (3U << (12 * 2)));
+
+    // Инициализация TIM3 (шаги)
+    TimerStep = new HardwareTimer(TIM3);
+    TimerStep->attachInterrupt(My_Fast_Step_ISR);
+    TIM3->CR1 = 0;
+    TIM3->PSC = 0;
+    TIM3->ARR = 4632;
+    TIM3->CR1 |= TIM_CR1_ARPE;
+    TIM3->DIER |= TIM_DIER_UIE;
+
+    // Инициализация TIM4 (длительность импульса 2 мкс)
+    TimerPulse = new HardwareTimer(TIM4);
+    TimerPulse->attachInterrupt(My_Fast_Pulse_ISR);
+    TIM4->CR1 = 0;
+    TIM4->PSC = 0;
+    TIM4->ARR = (275 * 2) - 1;
+    TIM4->CR1 |= TIM_CR1_OPM;
+    TIM4->DIER |= TIM_DIER_UIE;
+
+    // Инициализация TIM7 (планировщик скорости 2000 Гц)
+    TimerPlanner = new HardwareTimer(TIM7);
+    TimerPlanner->setOverflow((uint32_t)PLANNER_FREQ_HZ, HERTZ_FORMAT);
+    TimerPlanner->attachInterrupt(My_Planner_ISR);
+    TimerPlanner->resume();
+
+    // Приоритеты: самый высокий у шагов (0), затем импульс (1), затем планировщик (2)
+    NVIC_SetPriority(TIM3_IRQn, 0);
+    NVIC_SetPriority(TIM4_IRQn, 1);
+    NVIC_SetPriority(TIM7_IRQn, 2);
+}
+
+// 2. Установка точной частоты в Гц (с авто-подбором PSC для 16-битного TIM3)
+void Stepper_SetFrequency(double freq_hz) {
+    if (freq_hz < 10.0) freq_hz = 10.0;
+
+    uint32_t psc = 0;
+    double exact_ticks = (double)TIMER_CLOCK_HZ / freq_hz;
+    if (exact_ticks > 65535.0) {
+        psc = (uint32_t)(exact_ticks / 65535.0);
+        if (psc > 65535U) psc = 65535U;
+        exact_ticks = (double)TIMER_CLOCK_HZ / ((double)(psc + 1U) * freq_hz);
+    }
+
+    uint32_t int_ticks = (uint32_t)exact_ticks;
+    uint32_t frac_ticks = (uint32_t)((exact_ticks - (double)int_ticks) * 65536.0);
+
+    // Защищаем запись новых параметров от чтения в прерывании
+    __disable_irq();
+    motor.next_psc = (uint16_t)psc;
+    motor.next_arr = (int_ticks > 1) ? (uint16_t)(int_ticks - 1) : 1;
+    motor.frac_add = frac_ticks;
+    __enable_irq();
+}
+
+// 3. Запуск движения
+void Stepper_MoveContinuous(int8_t direction, double freq_hz) {
+    motor.dir = (direction >= 0) ? 1 : -1;
+    if (motor.dir > 0) DIR_PORT->BSRR = DIR_PIN_MASK;
+    else               DIR_PORT->BSRR = (DIR_PIN_MASK << 16);
+
+   // motor.continuous_mode = true;
+    Stepper_SetFrequency(freq_hz);
+
+    TIM3->PSC = motor.next_psc;
+    TIM3->ARR = motor.next_arr;
+    TIM3->EGR = TIM_EGR_UG;         // Загрузить PSC и ARR перед стартом
+    TIM3->SR  = 0;                  // Сбросить флаг прерывания
+    TIM3->CR1 |= TIM_CR1_CEN;       // Старт!
+}
+
+// 4. Остановка движения
+void Stepper_Stop(void) {
+    TIM3->CR1 &= ~TIM_CR1_CEN;
+    TIM4->CR1 &= ~TIM_CR1_CEN;
+    STEP_PORT->BSRR = (STEP_PIN_MASK << 16);
+}
+
+void Stepper_MoveTo(int32_t target_steps, double max_freq_hz, double accel_steps_s2) {
+    // Ждём или игнорируем, если мотор уже едет (или можно разрешить менять цель на лету)
+    if (target_steps == motor.current_pos) return;
+
+    motor.target_pos = target_steps;
+    motor.target_freq = max_freq_hz;
+    motor.accel = (accel_steps_s2 > 10.0) ? accel_steps_s2 : 10.0;
+    motor.dir = (target_steps > motor.current_pos) ? 1 : -1;
+
+    if (motor.dir > 0) DIR_PORT->BSRR = DIR_PIN_MASK;
+    else               DIR_PORT->BSRR = (DIR_PIN_MASK << 16);
+
+    // Если мотор стоял — стартуем с безопасной начальной частоты START_FREQ_HZ
+    if (!motor.is_moving) {
+        motor.current_freq = (max_freq_hz < START_FREQ_HZ) ? max_freq_hz : START_FREQ_HZ;
+        motor.frac_acc = 0;
+        Stepper_SetFrequency(motor.current_freq);
+
+        TIM3->PSC = motor.next_psc;
+        TIM3->ARR = motor.next_arr;
+        TIM3->EGR = TIM_EGR_UG;
+        TIM3->SR  = 0;
+        motor.is_moving = true;
+        TIM3->CR1 |= TIM_CR1_CEN;
+    }
+}
 void setup() {
   #ifdef FASTIO_INIT
     FASTIO_INIT();
@@ -1171,14 +1397,59 @@ void setup() {
   TERN_(MARLIN_TEST_BUILD, runStartupTests());
   reset_stepper_drivers();
   motors.wake_up_all();
-  
+
+  pinMode(EN_PIN, OUTPUT);
+  digitalWrite(EN_PIN, LOW);
+
+  // 2. Инициализируем аппаратные таймеры генератора
+ // Stepper_Init();
+   //Stepper_MoveContinuous(1, 500.0);
 }
 
 
+
+
 void loop() {
-  do {
-    thermalManager.task();
-    motors.idle();
-    string_manager.idle();
-  } while (ENABLED(__AVR__)); // Loop forever on slower (AVR) boards
+  string_manager.idle();
+  motors.idle();
+  // Настраиваемые параметры теста:
+   /* static double test_speed = 20000.0;   // Начинаем с 20 кГц (можно менять по Serial)
+    static double test_accel = 10000.0;  // Ускорение 100 000 шагов/с^2 (разгон до 60 кГц за 0.6 сек)
+    static int32_t travel_steps = 104000;  // Дистанция хода (например, 20 оборотов при 1/16 микрошаге)
+    static bool forward = true;
+
+    // Как только предыдущее перемещение полностью завершилось
+    if (!motor.is_moving) {
+        delay(300); // Короткая пауза в крайней точке (300 мс)
+
+        if (forward) {
+            Serial.print("Moving Forward to ");
+            Serial.print(travel_steps);
+            Serial.print(" @ ");
+            Serial.print(test_speed);
+            Serial.println(" Hz");
+
+            Stepper_MoveTo(travel_steps, test_speed, test_accel);
+        } else {
+            Serial.print("Moving Back to 0 @ ");
+            Serial.print(test_speed);
+            Serial.println(" Hz");
+
+            Stepper_MoveTo(0, test_speed, test_accel);
+        }
+        forward = !forward;
+    }
+
+    // Бонус: можно прямо во время теста отправлять новую скорость в Serial Monitor
+    // Например, отправьте "59360" и нажмите Enter, чтобы сразу проверить 59.36 кГц!
+    if (Serial.available() > 0) {
+        double new_spd = Serial.parseFloat();
+        if (new_spd >= 500.0 && new_spd <= 200000.0) {
+            test_speed = new_spd;
+            Serial.print(">>> New target speed set to: ");
+            Serial.print(test_speed);
+            Serial.println(" Hz");
+        }
+        while (Serial.available()) Serial.read(); // Очистить буфер
+    }*/
 }
